@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+
+<html lang="en">
+    <head>
+        <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Flap</title>
+<style>
+  html, body  margin: 0; height: 100%; background: #123; overflow: hidden;   canvas {
+        position: fixed; inset: 0; width: 100%; height: 100%;
+            image-rendering: pixelated; 
+                touch-action: none;          
+                    -webkit-user-select: none; user-select: none;
+  }
+  </style>
+  </head><head><body>
+    <canvas id="game"></canvas>
+<script>
+    
+    const canvas = document.getElementById("game");
+    const pen = canvas.getContext("2d");  
+
+    const H = 400;        
+    let W = 300;           
+    const FLOOR = 360;      
+    const BIRD_X = 50;       
+
+    
+    const GRAVITY = 0.3;    
+    const FLAP = -5.2;     
+    const PIPE_WIDTH = 50;
+    const PIPE_SPACING = 170;
+
+    function fitScreen() {
+          W = Math.round(H * innerWidth / innerHeight);
+            canvas.width = W;
+              canvas.height = H;
+    }
+    addEventListener("resize", fitScreen);
+    fitScreen();
+
+    
+    let mode = "play";       
+    let birdY, birdSpeed, score, pipes, pipesMade, nextPipe;
+
+    function newGame() {
+          birdY = 180;
+            birdSpeed = FLAP;
+              score = 0;
+                pipes = [];
+                  pipesMade = 0;
+                    nextPipe = 60;         
+                      mode = "play";
+    }
+    newGame();
+
+    
+    function flap() {
+          birdSpeed = FLAP;
+    }
+
+    function press() {
+          if (mode === "play") flap();
+            else newGame();
+    }
+
+    addEventListener("keydown", function (e) {
+          if (e.repeat) return;
+          if (e.code === "Space" || e.code === "ArrowUp") press();
+        });
+        
+        canvas.addEventListener("pointerdown", function (e) {
+              press();
+            });
+            canvas.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+            
+            
+            function crash() {
+                  if (mode !== "play") return;
+                  mode = "over";
+            }
+            
+            
+            
+            
+            function update(time) {
+                  if (mode !== "play") return;
+                
+                  
+                    birdSpeed += GRAVITY * time;
+                  birdY += birdSpeed * time;
+                  if (birdY < 10) { birdY = 10; birdSpeed = 0; }
+                  if (birdY > FLOOR - 9) { birdY = FLOOR - 9; crash(); }
+                
+                  
+                    const speed = Math.min(3, 2 + score * 0.02);
+                
+                  
+                    nextPipe -= speed * time;
+                  if (nextPipe <= 0) {
+                        nextPipe += PIPE_SPACING;
+                            pipesMade++;
+                                const gap = Math.max(100, 135 - score);        
+                                    pipes.push({
+                                              x: W,
+                                                    top: 30 + Math.random() * (FLOOR - gap - 60), 
+                                                          gap: gap,
+                                                                passed: false    });
+                                    }
+
+                                      
+                                        for (const p of pipes) {
+                                                p.x -= speed * time;
+                                                    if (!p.passed && p.x + PIPE_WIDTH < BIRD_X) {
+                                                              p.passed = true;
+                                                                    score++;
+                                                    }
+                                                        const inPipe = BIRD_X + 10 > p.x && BIRD_X - 10 < p.x + PIPE_WIDTH;
+                                                            const inGap = birdY - 8 > p.top && birdY + 8 < p.top + p.gap;
+                                                                if (inPipe && !inGap) crash();
+                                                }
+                                                  pipes = pipes.filter(p => p.x > -PIPE_WIDTH);
+                                            }
+
+                                            
+                                            function box(color, x, y, w, h) {
+                                                  pen.fillStyle = color;
+                                                    pen.fillRect(Math.round(x), Math.round(y), w, h);
+                                            }
+
+                                            function words(text, x, y, size) {
+                                                  pen.font = "bold " + size + "px monospace";
+                                                    pen.textAlign = "center";
+                                                      pen.fillStyle = "#213";           
+                                                        pen.fillText(text, x + 2, y + 2);
+                                                          pen.fillStyle = "#fff";
+                                                            pen.fillText(text, x, y);
+                                            }
+
+                                            function draw() {
+                                                  box("#7cf", 0, 0, W, H);               
+                                                    for (const p of pipes) {
+                                                            box("#3a5", p.x, 0, PIPE_WIDTH, p.top);
+                                                                box("#3a5", p.x, p.top + p.gap, PIPE_WIDTH, FLOOR);
+                                                    }
+                                                      box("#b75", 0, FLOOR, W, 40);        
+                                                        box("#f46", BIRD_X - 12, birdY - 9, 24, 18);   
+                                                          words(score, W / 2, 50, 36);
+                                                            if (mode === "over") words("TAP TO RETRY", W / 2, 200, 24);
+                                                }
+
+                                                
+                                                let before = 0;
+                                                function loop(now) {
+                                                      const time = Math.min(3, (now - before) / 16.7);
+                                                        before = now;
+                                                          update(time);
+                                                            draw();
+                                                              requestAnimationFrame(loop);
+                                                }
+                                                requestAnimationFrame(loop);
+                                                </script>
+                                                </body>
+                                                </head><html></html>
+                                                    }
+                                    }
+                  })
+</script></canvas>
+  </head>
