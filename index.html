@@ -28,7 +28,7 @@ function drawBackground(){for(let x=-(travelled*0.2%170);x<W;x+=170){drawCloud(x
 function drawCloud(x,y){box("#fff",x,y,60,14);box("#fff",x+14,y-10,28,10);}
 function drawNight(){const night=(1-Math.cos(travelled/541))/2;pen.globalAlpha=night*0.8;box("#023",0,0,W+1,H);pen.globalAlpha=night;for(let i=0;i<20;i++)box("#ff6",i*97%W,180+(i*53+travelled/9)%170,3,3);
 pen.globalAlpha=1;}
-function draw(){box("#bfe",0,0,W+1,H);drawBackground();drawNight();for(const p of pipes){box("#e57",p.x,0,PIPE_WIDTH,p.top);box("#e57",p.x,p.top+p.gap,PIPE_WIDTH,FLOOR);}
+function draw(){box("#bfe",0,0,W+1,H);drawBackground();if(travelled>3400)drawNight();for(const p of pipes){box("#e57",p.x,0,PIPE_WIDTH,p.top);box("#e57",p.x,p.top+p.gap,PIPE_WIDTH,FLOOR);}
 box("#364",0,FLOOR,W+1,40);drawBird();if(mode==="menu"){words("PIXEL FLAP",W/2,120,28);words("TAP TO START",W/2,240,24);}else{words(score,W/2,50,36);}
 if(mode==="over")words("TAP TO RETRY",W/2,200,24);}
 let before=0;function loop(now){const time=Math.min(3,(now-before)/16.7);before=now;update(time);draw();requestAnimationFrame(loop);}
