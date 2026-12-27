@@ -8,7 +8,8 @@ here is the QR code:
 
 and since iphone camera are pretty bad with this type of qr codes you have to do this shortcut (i have no idea about andriod)
 
-<img width="585" height="1266" alt="IMG_1212" src="https://github.com/user-attachments/assets/96dff919-4637-4631-86ed-565a520249b0" />
+<img width="585" height="1266" alt="IMG_1213" src="https://github.com/user-attachments/assets/2ba4fe5b-27a9-4cc4-90d1-d77bfcafa2de" />
+
 
 
 
