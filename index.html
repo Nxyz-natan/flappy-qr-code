@@ -1,169 +1,281 @@
 <!DOCTYPE html>
-
 <html lang="en">
-    <head>
-        <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+<head>
+<meta charset="utf-8">
 <title>Pixel Flap</title>
-<style>
-  html, body  margin: 0; height: 100%; background: #123; overflow: hidden;   canvas {
-        position: fixed; inset: 0; width: 100%; height: 100%;
-            image-rendering: pixelated; 
-                touch-action: none;          
-                    -webkit-user-select: none; user-select: none;
-  }
-  </style>
-  </head><head><body>
-    <canvas id="game"></canvas>
+</head>
+<body>
+<canvas id="game"></canvas>
 <script>
-    
-    const canvas = document.getElementById("game");
-    const pen = canvas.getContext("2d");  
+const canvas = document.getElementById("game");
+const pen = canvas.getContext("2d");
 
-    const H = 400;        
-    let W = 300;           
-    const FLOOR = 360;      
-    const BIRD_X = 50;       
+const H = 400;
+let W = 300;
+const FLOOR = 360;
+const BIRD_X = 50;
 
-    
-    const GRAVITY = 0.3;    
-    const FLAP = -5.2;     
-    const PIPE_WIDTH = 50;
-    const PIPE_SPACING = 170;
+const GRAVITY = 0.3;
+const FLAP = -5.2;
+const PIPE_WIDTH = 50;
+const PIPE_SPACING = 170;
 
-    function fitScreen() {
-          W = Math.round(H * innerWidth / innerHeight);
-            canvas.width = W;
-              canvas.height = H;
+document.body.setAttribute("marginwidth", 0);
+document.body.setAttribute("marginheight", 0);
+document.body.bgColor = "#123";
+
+function fitScreen() {
+  canvas.width = innerWidth;
+  canvas.height = innerHeight - 5;
+  const zoom = canvas.height / H;
+  W = Math.round(canvas.width / zoom);
+  pen.scale(zoom, zoom);
+}
+addEventListener("resize", fitScreen);
+fitScreen();
+
+let mode = "menu";
+let travelled = 0;
+let birdY, birdSpeed, score, pipes, pipesMade, nextPipe, noteNumber, nextNote;
+
+function newGame() {
+  travelled = 0;
+  birdY = 180;
+  birdSpeed = FLAP;
+  score = 0;
+  pipes = [];
+  pipesMade = 0;
+  nextPipe = 60;
+  noteNumber = 0;
+  nextNote = 0;
+  mode = "play";
+}
+newGame();
+mode = "menu";
+
+const speaker = new AudioContext();
+function wakeSound() {
+  speaker.resume();
+}
+addEventListener("pointerup", wakeSound);
+addEventListener("keydown", wakeSound);
+
+function sound(startPitch, endPitch, seconds, loudness) {
+  const note = speaker.createOscillator();
+  const volume = speaker.createGain();
+  const now = speaker.currentTime;
+  note.type = "sine";
+  note.frequency.setValueAtTime(startPitch, now);
+  note.frequency.linearRampToValueAtTime(endPitch, now + seconds);
+  volume.gain.value = loudness;
+  note.connect(volume);
+  volume.connect(speaker.destination);
+  note.start();
+  note.stop(now + seconds);
+}
+
+const MUSIC = [220, 330, 262, 330, 196, 294, 247, 294, 175, 262, 220, 262, 196, 247, 294, 392];
+const GAME_OVER = [330, 262, 220, 147];
+
+function playMusic(time) {
+  nextNote -= time;
+  if (nextNote > 0 || speaker.state !== "running") return;
+  nextNote = 12;
+  const pitch = mode === "play" ? MUSIC[noteNumber % MUSIC.length] : GAME_OVER[noteNumber];
+  if (pitch) sound(pitch, pitch, 0.15, 0.1);
+  noteNumber++;
+}
+
+function flap() {
+  birdSpeed = FLAP;
+}
+
+function press() {
+  if (mode === "play") flap();
+  else newGame();
+}
+
+addEventListener("keydown", function (e) {
+  if (e.repeat) return;
+  if (e.code === "Space" || e.code === "ArrowUp") press();
+});
+
+canvas.addEventListener("pointerdown", function (e) {
+  press();
+});
+
+canvas.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
+
+function crash() {
+  if (mode !== "play") return;
+  mode = "over";
+  sound(200, 50, 0.2, 0.3);
+  noteNumber = 0;
+  nextNote = 15;
+}
+
+function update(time) {
+  if (mode === "menu") return;
+  playMusic(time);
+  if (mode !== "play") return;
+
+  birdSpeed += GRAVITY * time;
+  birdY += birdSpeed * time;
+  if (birdY < 10) { birdY = 10; birdSpeed = 0; }
+  if (birdY > FLOOR - 9) { birdY = FLOOR - 9; crash(); }
+
+  const speed = Math.min(3, 2 + score * 0.02);
+
+  travelled += speed * time;
+
+  nextPipe -= speed * time;
+  if (nextPipe <= 0) {
+    nextPipe += PIPE_SPACING;
+    pipesMade++;
+    const gap = Math.max(100, 135 - score);
+    pipes.push({
+      x: W,
+      top: 30 + Math.random() * (FLOOR - gap - 60),
+      gap: gap,
+      passed: false
+    });
+  }
+
+  for (const p of pipes) {
+    p.x -= speed * time;
+    if (!p.passed && p.x + PIPE_WIDTH < BIRD_X) {
+      p.passed = true;
+      score++;
     }
-    addEventListener("resize", fitScreen);
-    fitScreen();
+    const inPipe = BIRD_X + 10 > p.x && BIRD_X - 10 < p.x + PIPE_WIDTH;
+    const inGap = birdY - 11 > p.top && birdY + 11 < p.top + p.gap;
+    if (inPipe && !inGap) crash();
+  }
+  pipes = pipes.filter(p => p.x > -PIPE_WIDTH);
+}
 
-    
-    let mode = "play";       
-    let birdY, birdSpeed, score, pipes, pipesMade, nextPipe;
+const BIRD_COLORS = [
+  "",         // 0 = transparent
+  "#08080A",  // 1 = dark outline
+  "#F57C16",  // 2 = orange hair
+  "#FFE5C6",  // 3 = pale skin
+  "#053015",  // 4 = dark green
+  "#09491F",  // 5 = green
+  "#82F491"   // 6 = light green
+];
+const BIRD_ART = [
+  "0000000110000000",
+  "0000001221000000",
+  "0000112222110000",
+  "0001222222221000",
+  "0012222222222100",
+  "0122222222222210",
+  "0122333333332210",
+  "0122311331132210",
+  "0111311331131110",
+  "0112333333332100",
+  "0012333333332100",
+  "0012155555512100",
+  "0122156446512210",
+  "0121155445511210",
+  "0011155555511100",
+  "0001111001111000",
+  "0001551001551000"
+];
+const BIRD_PIXEL = 1.5;
+const noArtYet = BIRD_ART.every(row => Number(row) === 0);
 
-    function newGame() {
-          birdY = 180;
-            birdSpeed = FLAP;
-              score = 0;
-                pipes = [];
-                  pipesMade = 0;
-                    nextPipe = 60;         
-                      mode = "play";
+function drawBird() {
+  if (noArtYet) {
+    box("#f46", BIRD_X - 12, birdY - 9, 24, 18);
+    return;
+  }
+  for (let row = 0; row < BIRD_ART.length; row++) {
+    for (let column = 0; column < 16; column++) {
+      const number = BIRD_ART[row][column];
+      if (number > 0) {
+        pen.fillStyle = BIRD_COLORS[number];
+        pen.fillRect(
+          BIRD_X + (column - 8) * BIRD_PIXEL,
+          birdY + (row - 8.5) * BIRD_PIXEL,
+          BIRD_PIXEL + 0.3, BIRD_PIXEL + 0.3
+        );
+      }
     }
-    newGame();
+  }
+}
 
-    
-    function flap() {
-          birdSpeed = FLAP;
-    }
+function box(color, x, y, w, h) {
+  pen.fillStyle = color;
+  pen.fillRect(Math.round(x), Math.round(y), w, h);
+}
 
-    function press() {
-          if (mode === "play") flap();
-            else newGame();
-    }
+function words(text, x, y, size) {
+  pen.font = "bold " + size + "px monospace";
+  pen.textAlign = "center";
+  pen.fillStyle = "#213";
+  pen.fillText(text, x + 2, y + 2);
+  pen.fillStyle = "#fff";
+  pen.fillText(text, x, y);
+}
 
-    addEventListener("keydown", function (e) {
-          if (e.repeat) return;
-          if (e.code === "Space" || e.code === "ArrowUp") press();
-        });
-        
-        canvas.addEventListener("pointerdown", function (e) {
-              press();
-            });
-            canvas.addEventListener("touchstart", function (e) { e.preventDefault(); }, { passive: false });
-            
-            
-            function crash() {
-                  if (mode !== "play") return;
-                  mode = "over";
-            }
-            
-            
-            
-            
-            function update(time) {
-                  if (mode !== "play") return;
-                
-                  
-                    birdSpeed += GRAVITY * time;
-                  birdY += birdSpeed * time;
-                  if (birdY < 10) { birdY = 10; birdSpeed = 0; }
-                  if (birdY > FLOOR - 9) { birdY = FLOOR - 9; crash(); }
-                
-                  
-                    const speed = Math.min(3, 2 + score * 0.02);
-                
-                  
-                    nextPipe -= speed * time;
-                  if (nextPipe <= 0) {
-                        nextPipe += PIPE_SPACING;
-                            pipesMade++;
-                                const gap = Math.max(100, 135 - score);        
-                                    pipes.push({
-                                              x: W,
-                                                    top: 30 + Math.random() * (FLOOR - gap - 60), 
-                                                          gap: gap,
-                                                                passed: false    });
-                                    }
+function drawBackground() {
+  for (let x = -(travelled * 0.2 % 170); x < W; x += 170) {
+    drawCloud(x, 80);
+    drawCloud(x + 90, 130);
+  }
+  for (let x = -(travelled * 0.5 % 120) - 120; x < W; x += 120) {
+    box("#2a8", x, 240, 80, 60);
+    box("#2a8", x + 15, 220, 50, 20);
+    box("#475", x + 32, 300, 16, 60);
+  }
+}
 
-                                      
-                                        for (const p of pipes) {
-                                                p.x -= speed * time;
-                                                    if (!p.passed && p.x + PIPE_WIDTH < BIRD_X) {
-                                                              p.passed = true;
-                                                                    score++;
-                                                    }
-                                                        const inPipe = BIRD_X + 10 > p.x && BIRD_X - 10 < p.x + PIPE_WIDTH;
-                                                            const inGap = birdY - 8 > p.top && birdY + 8 < p.top + p.gap;
-                                                                if (inPipe && !inGap) crash();
-                                                }
-                                                  pipes = pipes.filter(p => p.x > -PIPE_WIDTH);
-                                            }
+function drawCloud(x, y) {
+  box("#fff", x, y, 60, 14);
+  box("#fff", x + 14, y - 10, 28, 10);
+}
 
-                                            
-                                            function box(color, x, y, w, h) {
-                                                  pen.fillStyle = color;
-                                                    pen.fillRect(Math.round(x), Math.round(y), w, h);
-                                            }
+function drawNight() {
+  const night = (1 - Math.cos(travelled / 541)) / 2;
+  pen.globalAlpha = night * 0.8;
+  box("#023", 0, 0, W + 1, H);
+  pen.globalAlpha = night;
+  for (let i = 0; i < 20; i++) {
+    const drift = Math.sin(travelled / 60 + i) * 20;
+    box("#ff6", i * 97 % W + drift, 180 + i * 53 % 170, 3, 3);
+  }
+  pen.globalAlpha = 1;
+}
 
-                                            function words(text, x, y, size) {
-                                                  pen.font = "bold " + size + "px monospace";
-                                                    pen.textAlign = "center";
-                                                      pen.fillStyle = "#213";           
-                                                        pen.fillText(text, x + 2, y + 2);
-                                                          pen.fillStyle = "#fff";
-                                                            pen.fillText(text, x, y);
-                                            }
+function draw() {
+  box("#bfe", 0, 0, W + 1, H);
+  drawBackground();
+  drawNight();
+  for (const p of pipes) {
+    box("#e57", p.x, 0, PIPE_WIDTH, p.top);
+    box("#e57", p.x, p.top + p.gap, PIPE_WIDTH, FLOOR);
+  }
+  box("#364", 0, FLOOR, W + 1, 40);
+  drawBird();
+  if (mode === "menu") {
+    words("PIXEL FLAP", W / 2, 120, 28);
+    words("TAP TO START", W / 2, 240, 24);
+  } else {
+    words(score, W / 2, 50, 36);
+  }
+  if (mode === "over") words("TAP TO RETRY", W / 2, 200, 24);
+}
 
-                                            function draw() {
-                                                  box("#7cf", 0, 0, W, H);               
-                                                    for (const p of pipes) {
-                                                            box("#3a5", p.x, 0, PIPE_WIDTH, p.top);
-                                                                box("#3a5", p.x, p.top + p.gap, PIPE_WIDTH, FLOOR);
-                                                    }
-                                                      box("#b75", 0, FLOOR, W, 40);        
-                                                        box("#f46", BIRD_X - 12, birdY - 9, 24, 18);   
-                                                          words(score, W / 2, 50, 36);
-                                                            if (mode === "over") words("TAP TO RETRY", W / 2, 200, 24);
-                                                }
-
-                                                
-                                                let before = 0;
-                                                function loop(now) {
-                                                      const time = Math.min(3, (now - before) / 16.7);
-                                                        before = now;
-                                                          update(time);
-                                                            draw();
-                                                              requestAnimationFrame(loop);
-                                                }
-                                                requestAnimationFrame(loop);
-                                                </script>
-                                                </body>
-                                                </head><html></html>
-                                                    }
-                                    }
-                  })
-</script></canvas>
-  </head>
+let before = 0;
+function loop(now) {
+  const time = Math.min(3, (now - before) / 16.7);
+  before = now;
+  update(time);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
